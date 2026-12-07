@@ -14,10 +14,17 @@ class ResourceCalendar(models.Model):
 
     @api.model
     def _resource_shift_for_datetime_range(self, start_dt, end_dt, resources, tz=None):
+        # start_time/end_time are naive UTC Datetime fields; building min_time/
+        # max_time tz-aware and converting to naive UTC before the search domain
+        # keeps the same instant while avoiding Odoo's "use naive datetimes in
+        # domains" warning (and the implicit, easy-to-get-wrong conversion it
+        # would otherwise do for us).
         min_time = datetime.combine(
             start_dt, start_dt.min.time(), tzinfo=tz or pytz.UTC
-        )
-        max_time = datetime.combine(end_dt, end_dt.max.time(), tzinfo=tz or pytz.UTC)
+        ).astimezone(pytz.UTC).replace(tzinfo=None)
+        max_time = datetime.combine(
+            end_dt, end_dt.max.time(), tzinfo=tz or pytz.UTC
+        ).astimezone(pytz.UTC).replace(tzinfo=None)
         shifts = self.env["hr.shift.planning.line"].search(
             [
                 ("resource_id", "in", resources.ids),
